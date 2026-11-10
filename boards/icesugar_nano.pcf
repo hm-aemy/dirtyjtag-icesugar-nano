@@ -1,0 +1,13 @@
+# iCESugar-nano: iCE40LP1K-CM36
+set_io clk D1
+set_io RX  A3
+set_io TX  B3
+set_io LED B6
+
+# JTAG on PMOD3 (2x6 connector), top row pins 1..6
+set_io JTAG_TCK  B4
+set_io JTAG_TDI  C6
+set_io JTAG_TDO  B5
+set_io JTAG_TMS  E3
+set_io JTAG_TRST E1
+set_io JTAG_SRST C2

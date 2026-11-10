@@ -1,0 +1,5 @@
+build/
+ext/
+fw/firmware.elf
+fw/firmware.bin
+fw/firmware.hex
