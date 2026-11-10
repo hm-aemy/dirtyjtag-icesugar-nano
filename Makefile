@@ -50,3 +50,13 @@ clean:
 	rm -rf build fw/firmware.elf fw/firmware.bin fw/firmware.hex
 
 .PHONY: all prog sim clean
+
+# ---------------- Verilator co-simulation (pty) ----------------
+build/vsim/Vvtop: $(RTL) sim/vtop.v sim/jtag_tap.v sim/vharness.cpp fw/firmware.hex
+	verilator --cc --exe --build -O2 -j 8 -Wno-fatal -Wno-lint -Wno-style -DBENCH $(VDEFS) \
+	  --top-module vtop -Mdir build/vsim -o Vvtop sim/vtop.v sim/jtag_tap.v $(RTL) sim/vharness.cpp > build/verilator.log 2>&1 || (tail -30 build/verilator.log; false)
+
+vsim: build/vsim/Vvtop
+	build/vsim/Vvtop build/ttySIM
+
+.PHONY: vsim
