@@ -1,4 +1,7 @@
 // Co-simulation top for Verilator: SoC + TAP model, UART exposed to the C++ harness
+`ifndef SIM_BAUD
+`define SIM_BAUD 1_000_000
+`endif
 module vtop (
     input  wire clk,
     input  wire rx,
@@ -6,7 +9,7 @@ module vtop (
     output wire led
 );
     wire tck, tdi, tdo, tms, trst, srst;
-    soc #(.CLK_HZ(12_000_000), .BAUD(1_000_000)) dut (
+    soc #(.CLK_HZ(12_000_000), .BAUD(`SIM_BAUD)) dut (
         .clk(clk), .RX(rx), .TX(tx), .LED(led),
         .JTAG_TCK(tck), .JTAG_TDI(tdi), .JTAG_TDO(tdo), .JTAG_TMS(tms),
         .JTAG_TRST(trst), .JTAG_SRST(srst)

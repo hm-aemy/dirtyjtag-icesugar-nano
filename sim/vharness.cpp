@@ -12,7 +12,10 @@
 #include <signal.h>
 #include <deque>
 
-static const int DIV = 12;  // 12 MHz / 1 Mbaud
+#ifndef SIM_BAUD
+#define SIM_BAUD 1000000
+#endif
+static const int DIV = (12000000 + SIM_BAUD / 2) / SIM_BAUD;  // clk cycles per UART bit
 static volatile bool stop = false;
 
 int main(int argc, char **argv) {
