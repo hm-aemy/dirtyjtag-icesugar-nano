@@ -1,0 +1,82 @@
+# Build both firmware variants for the iCESugar-nano. On main, the files of the single
+# release "latest" are replaced by the new build. There are no version tags.
+name: firmware
+
+on:
+  push:
+    branches: [main]
+    # Publish only when something that goes into the firmware changes.
+    paths:
+      - 'rtl/**'
+      - 'fw/**'
+      - 'boards/**'
+      - 'Makefile'
+      - '.github/workflows/release.yml'
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: firmware-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # Course image with Yosys, nextpnr, icestorm and the RISC-V GCC. It is pinned, so
+    # that the same commit always gives the same bitstreams.
+    container: ghcr.io/hm-aemy/librelane-base-image@sha256:96a83f37792b243762eb522f73a350ba7730a2e8705daf9f9d01fdde3f10c3d3
+    defaults:
+      run:
+        shell: bash -leo pipefail {0}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build dirtyjtag.bin and buspirate.bin
+        run: |
+          make FW=dirtyjtag CROSS=riscv64-unknown-elf-
+          make FW=buspirate CROSS=riscv64-unknown-elf-
+          cd build && sha256sum dirtyjtag.bin buspirate.bin | tee SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: |
+            build/dirtyjtag.bin
+            build/buspirate.bin
+            build/SHA256SUMS
+          if-no-files-found: error
+
+  release:
+    # Pull requests and runs on other branches only build.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware
+      - name: Replace the release "latest"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<NOTES
+          Ready-made firmware for using an iCESugar-nano as a JTAG adapter. This release always holds the build of the newest commit on \`main\`.
+
+          | File | Use it with |
+          |---|---|
+          | \`buspirate.bin\` | an unmodified OpenOCD (\`adapter driver buspirate\`), see \`host/openocd/icesugar-nano-buspirate.cfg\` |
+          | \`dirtyjtag.bin\` | an OpenOCD with the \`dirtyjtag_serial\` driver of this repository, see \`host/openocd/icesugar-nano-dirtyjtag.cfg\` |
+
+          **Load it:** connect the iCESugar-nano over USB-C. It shows up as a USB drive named \`iCELink\`. Copy the \`.bin\` file onto the drive; it disconnects and comes back after about two seconds.
+
+          Built by CI from \`${GITHUB_SHA::7}\`. SHA-256:
+
+          \`\`\`
+          $(cat SHA256SUMS)
+          \`\`\`
+          NOTES
+          # The release and its tag "latest" are removed and created again on the new commit.
+          gh release delete latest --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh release create latest dirtyjtag.bin buspirate.bin SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Latest firmware" --notes-file notes.md --latest
